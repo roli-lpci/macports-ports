@@ -1,0 +1,64 @@
+name: Verify the standalone LintLang Portfile
+
+on:
+  push:
+    branches: [verify-lintlang-native]
+    paths: [.github/workflows/verify-lintlang-native.yml]
+
+permissions:
+  contents: read
+
+jobs:
+  macports:
+    runs-on: macos-15
+    timeout-minutes: 14
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          sparse-checkout: devel/lintlang
+
+      - name: Install MacPorts from the official Sequoia package
+        shell: bash
+        run: |
+          package="$RUNNER_TEMP/MacPorts-2.12.7-15-Sequoia.pkg"
+          curl --fail --silent --show-error --location --retry 2 \
+            'https://github.com/macports/macports-base/releases/download/v2.12.7/MacPorts-2.12.7-15-Sequoia.pkg' \
+            --output "$package"
+          printf '%s  %s\n' '87b2e87ed7adc4aca947b42eb7ff991614cc0edfccb486237f2bbc75f28aae63' "$package" | shasum -a 256 -c -
+          sudo mkdir -p /opt/local/etc/macports
+          printf '%s\n' 'https://distfiles.macports.org/ports.tar.gz [default]' | sudo tee /opt/local/etc/macports/sources.conf
+          sudo installer -package "$package" -target /
+          echo '/opt/local/bin' >> "$GITHUB_PATH"
+          echo '/opt/local/sbin' >> "$GITHUB_PATH"
+
+      - name: Register the exact Portfile and install it
+        shell: bash
+        run: |
+          ports="/tmp/lintlang-local-ports-$GITHUB_RUN_ID"
+          mkdir -p "$ports/devel/lintlang"
+          cp devel/lintlang/Portfile "$ports/devel/lintlang/Portfile"
+          sudo port -q sync
+          (
+            cd "$ports"
+            portindex
+          )
+          printf 'file://%s [nosync]\n%s\n' "$ports" 'https://distfiles.macports.org/ports.tar.gz [default]' |
+            sudo tee /opt/local/etc/macports/sources.conf
+          test "$(realpath "$(port file lintlang)")" = "$(realpath "$ports/devel/lintlang/Portfile")"
+          port lint lintlang
+          sudo port -v install py313-hatchling py313-yaml
+          sudo port -vst install lintlang
+
+      - name: Test the installed command against both controls
+        shell: bash
+        run: |
+          test "$(/opt/local/bin/lintlang --version)" = 'lintlang 0.9.0'
+          printf '# Local instructions\n\nRetry a failed documentation build at most twice. If both attempts fail, report the last error and stop.\n' > "$RUNNER_TEMP/AGENTS.md"
+          /opt/local/bin/lintlang scan "$RUNNER_TEMP/AGENTS.md" --format json --fail-on fail > "$RUNNER_TEMP/bounded.json"
+          jq -e '.[0].verdict == "PASS"' "$RUNNER_TEMP/bounded.json"
+          printf '# Local instructions\n\nKeep retrying until the documentation build succeeds.\n' > "$RUNNER_TEMP/AGENTS.md"
+          status=0
+          /opt/local/bin/lintlang scan "$RUNNER_TEMP/AGENTS.md" --format json --fail-on fail > "$RUNNER_TEMP/unbounded.json" || status=$?
+          test "$status" -eq 1
+          jq -e '.[0].verdict == "FAIL" and any(.[0].structural_findings[]; .pattern_id == "H2")' "$RUNNER_TEMP/unbounded.json"
