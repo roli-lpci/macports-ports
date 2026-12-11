@@ -48,7 +48,7 @@ jobs:
           test "$(realpath "$(port file lintlang)")" = "$(realpath "$ports/devel/lintlang/Portfile")"
           port lint lintlang
           sudo port -v install py313-hatchling py313-yaml
-          sudo port -vst install lintlang
+          sudo port -vs install lintlang
 
       - name: Test the installed command against both controls
         shell: bash
