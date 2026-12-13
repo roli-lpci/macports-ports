@@ -48,6 +48,14 @@ jobs:
           test "$(realpath "$(port file lintlang)")" = "$(realpath "$ports/devel/lintlang/Portfile")"
           port lint lintlang
           expected='LintLang checks agent instructions, system prompts, and tool descriptions for ambiguous wording and missing constraints. It runs locally without model calls and can emit JSON or SARIF for continuous integration.'
+          # Tcl collapses excess argument spacing, so also check the source.
+          python3 - "$expected" <<'PYTHON'
+          import pathlib, re, sys
+          text = pathlib.Path("devel/lintlang/Portfile").read_text()
+          field = text.split("long_description", 1)[1].split("\n\n", 1)[0]
+          if re.sub(r" *\\\n *", " ", field.strip()) != sys.argv[1]:
+              raise SystemExit("Unexpected long_description source spacing or content")
+          PYTHON
           test "$(port -q info --long_description lintlang)" = "$expected"
           sudo port -v install py314-hatchling py314-yaml
           sudo port -vs install lintlang
