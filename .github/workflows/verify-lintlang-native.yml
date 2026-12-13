@@ -63,8 +63,17 @@ jobs:
       - name: Test the installed command against both controls
         shell: bash
         run: |
-          test "$(/opt/local/bin/lintlang --version)" = 'lintlang 0.9.1'
+          test "$(/opt/local/bin/lintlang --version)" = 'lintlang 0.10.0'
           port contents lintlang | grep -F "/Versions/3.14/"
+          mkdir -p "$RUNNER_TEMP/lintlang-o1"
+          printf '# Instructions\nAlways send email.\n' > "$RUNNER_TEMP/lintlang-o1/AGENTS.md"
+          printf '# Instructions\nNever send email.\n' > "$RUNNER_TEMP/lintlang-o1/CLAUDE.md"
+          /opt/local/bin/lintlang scan --discover "$RUNNER_TEMP/lintlang-o1" --fail-on review --format json > "$RUNNER_TEMP/orchestration-default.json"
+          jq -e 'length == 2 and all(.[]; .verdict == "PASS" and .inspected.instructions > 0 and all(.structural_findings[]?; .pattern_id != "O1"))' "$RUNNER_TEMP/orchestration-default.json"
+          status=0
+          /opt/local/bin/lintlang scan --discover "$RUNNER_TEMP/lintlang-o1" --orchestration --fail-on review --format json > "$RUNNER_TEMP/orchestration-opt-in.json" || status=$?
+          test "$status" -eq 1
+          jq -e 'length == 2 and all(.[]; .inspected.instructions > 0) and any(.[]; .verdict == "REVIEW" and any(.structural_findings[]?; .pattern_id == "O1"))' "$RUNNER_TEMP/orchestration-opt-in.json"
           printf '# Local instructions\n\nRetry a failed documentation build at most twice. If both attempts fail, report the last error and stop.\n' > "$RUNNER_TEMP/AGENTS.md"
           /opt/local/bin/lintlang scan "$RUNNER_TEMP/AGENTS.md" --format json --fail-on fail > "$RUNNER_TEMP/bounded.json"
           jq -e '.[0].verdict == "PASS"' "$RUNNER_TEMP/bounded.json"
