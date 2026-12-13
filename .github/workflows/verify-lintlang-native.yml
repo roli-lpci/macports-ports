@@ -47,13 +47,15 @@ jobs:
             sudo tee /opt/local/etc/macports/sources.conf
           test "$(realpath "$(port file lintlang)")" = "$(realpath "$ports/devel/lintlang/Portfile")"
           port lint lintlang
+          expected='LintLang checks agent instructions, system prompts, and tool descriptions for ambiguous wording and missing constraints. It runs locally without model calls and can emit JSON or SARIF for continuous integration.'
+          test "$(port -q info --long_description lintlang)" = "$expected"
           sudo port -v install py314-hatchling py314-yaml
           sudo port -vs install lintlang
 
       - name: Test the installed command against both controls
         shell: bash
         run: |
-          test "$(/opt/local/bin/lintlang --version)" = 'lintlang 0.9.0'
+          test "$(/opt/local/bin/lintlang --version)" = 'lintlang 0.9.1'
           port contents lintlang | grep -F "/Versions/3.14/"
           printf '# Local instructions\n\nRetry a failed documentation build at most twice. If both attempts fail, report the last error and stop.\n' > "$RUNNER_TEMP/AGENTS.md"
           /opt/local/bin/lintlang scan "$RUNNER_TEMP/AGENTS.md" --format json --fail-on fail > "$RUNNER_TEMP/bounded.json"
