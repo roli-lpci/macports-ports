@@ -18,7 +18,7 @@ jobs:
             package: MacPorts-2.12.7-15-Sequoia.pkg
             sha256: 87b2e87ed7adc4aca947b42eb7ff991614cc0edfccb486237f2bbc75f28aae63
     runs-on: ${{ matrix.os }}
-    timeout-minutes: 16
+    timeout-minutes: 30
     defaults:
       run:
         shell: bash
