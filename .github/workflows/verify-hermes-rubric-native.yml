@@ -14,12 +14,9 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - os: macos-15
+          - os: macos-15-intel
             package: MacPorts-2.12.7-15-Sequoia.pkg
             sha256: 87b2e87ed7adc4aca947b42eb7ff991614cc0edfccb486237f2bbc75f28aae63
-          - os: macos-26
-            package: MacPorts-2.12.7-26-Tahoe.pkg
-            sha256: 588f14ccd3c6199559a070a80e6cddd6871721a08cc434775bf54378fd667910
     runs-on: ${{ matrix.os }}
     timeout-minutes: 16
     defaults:
