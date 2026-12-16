@@ -1,0 +1,19 @@
+{
+  "schema_version": "1.0",
+  "rubric": {"rubric_intent": "Review a synthetic inventory export", "dimensions": []},
+  "aggregate": 6.0,
+  "max_possible": 10.0,
+  "per_dim_scores": [
+    {"dim_id": "counts", "dim_name": "Displayed counts", "score": 8, "score_rationale": "The dry run matches the export totals.", "evidence_drove_score": "two rows matched", "hedge_applied": false},
+    {"dim_id": "scope", "dim_name": "Checks in scope", "score": 4, "score_rationale": "Only the morning batch was included.", "evidence_drove_score": "morning batch only", "hedge_applied": true}
+  ],
+  "evidence_citations": [
+    {"dim_id": "counts", "evidence_found": true, "hedge": false, "evidence_summary": "Both cited rows matched the dry run.", "citations": [{"location": "checks.out:3", "quote": "two rows matched", "source_class": "test"}]},
+    {"dim_id": "scope", "evidence_found": true, "hedge": true, "evidence_summary": "Afternoon data was outside the exported batch.", "citations": [{"location": "inventory.txt:7", "quote": "morning batch only"}]}
+  ],
+  "hedge_dims": ["scope"],
+  "hedge_note": "Evidence covers one batch.",
+  "dim_summaries": [],
+  "coverage": {"status": "partial", "strategy": "utf8-prefix", "visible_bytes": 140, "total_bytes": 200, "considered_sources": 1, "total_sources": 2, "limitations": ["The afternoon export was outside the reviewed batch."]},
+  "receipt": {"backend": "synthetic-inventory-fixture", "timestamp_utc": "2026-01-01T00:00:00Z", "tool_version": "synthetic fixture", "inputs": {"target_path": "inventory.txt"}, "pipeline": {"stage_1_rubric_hash_sha256": "inventory-fixture-rubric"}}
+}

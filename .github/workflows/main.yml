@@ -9,6 +9,7 @@ on:
   push:
     branches-ignore:
       - master
+      - verify-hermes-rubric-native
 
 permissions:
   contents: read

@@ -1,0 +1,111 @@
+name: Verify Hermes Rubric MacPorts source installation
+
+on:
+  push:
+    branches: [verify-hermes-rubric-native]
+
+permissions:
+  contents: read
+
+jobs:
+  native:
+    if: github.repository == 'roli-lpci/macports-ports'
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: macos-15
+            package: MacPorts-2.12.7-15-Sequoia.pkg
+            sha256: 87b2e87ed7adc4aca947b42eb7ff991614cc0edfccb486237f2bbc75f28aae63
+          - os: macos-26
+            package: MacPorts-2.12.7-26-Tahoe.pkg
+            sha256: 588f14ccd3c6199559a070a80e6cddd6871721a08cc434775bf54378fd667910
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 16
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          sparse-checkout: |
+            .github/hermes-rubric-verification
+            devel/hermes-rubric
+
+      - name: Install official MacPorts into the fresh runner
+        env:
+          PACKAGE: ${{ matrix.package }}
+          SHA256: ${{ matrix.sha256 }}
+        run: |
+          test ! -e /opt/local/bin/port
+          sw_vers
+          uname -msr
+          xcodebuild -version
+          xcrun --sdk macosx --show-sdk-version
+          pkgutil --pkg-info=com.apple.pkg.CLTools_Executables || true
+          target="$RUNNER_TEMP/$PACKAGE"
+          curl --fail --silent --show-error --location --retry 2 \
+            --max-time 90 "https://github.com/macports/macports-base/releases/download/v2.12.7/$PACKAGE" \
+            --output "$target"
+          printf '%s  %s\n' "$SHA256" "$target" | shasum -a 256 -c -
+          sudo mkdir -p /opt/local/etc/macports
+          printf '%s\n' 'https://distfiles.macports.org/ports.tar.gz [default]' | \
+            sudo tee /opt/local/etc/macports/sources.conf
+          sudo installer -package "$target" -target /
+          echo '/opt/local/bin' >> "$GITHUB_PATH"
+          echo '/opt/local/sbin' >> "$GITHUB_PATH"
+
+      - name: Lint and checksum the exact Portfile
+        run: |
+          port version
+          ports="$RUNNER_TEMP/hermes-rubric-ports"
+          mkdir -p "$ports/devel/hermes-rubric"
+          cp devel/hermes-rubric/Portfile "$ports/devel/hermes-rubric/Portfile"
+          sudo port -q sync
+          (cd "$ports" && portindex)
+          printf 'file://%s [nosync]\n%s\n' "$ports" 'https://distfiles.macports.org/ports.tar.gz [default]' | \
+            sudo tee /opt/local/etc/macports/sources.conf
+          actual=$(port -q file hermes-rubric)
+          test "$(realpath "$actual")" = "$(realpath "$ports/devel/hermes-rubric/Portfile")"
+          cmp "$actual" devel/hermes-rubric/Portfile
+          printf '%s  %s\n' b77ea8c2e7b744e97e249ce63ef844f6b779fd242eb8672d3930dcaa3acfef35 "$actual" | shasum -a 256 -c -
+          expected='Hermes Rubric assesses work with scored criteria, cited evidence, and coverage reporting. It can render saved assessments to Markdown offline for human review.'
+          test "$(port -q info --long_description hermes-rubric)" = "$expected"
+          port lint --nitpick hermes-rubric
+          port -v deps hermes-rubric
+          sudo port -v checksum hermes-rubric
+
+      - name: Install official dependencies and build the candidate from source
+        run: |
+          sudo port -v install py314-build py314-installer py314-hatchling py314-yaml
+          sudo port -kvst install hermes-rubric
+          sudo port test hermes-rubric
+          port installed hermes-rubric python314 py314-yaml py314-hatchling
+          port contents hermes-rubric
+          /opt/local/bin/python3.14 -c 'import importlib.metadata as m, sys, yaml; print(sys.version); print("PyYAML", yaml.__version__); d=m.distribution("hermes-rubric"); print("license", d.metadata["License-Expression"]); assert d.metadata["License-Expression"] == "Apache-2.0"; assert any(str(p).endswith("licenses/LICENSE") for p in d.files)'
+
+      - name: Verify installed PATH command with networking denied
+        run: |
+          proof="$RUNNER_TEMP/hermes-rubric-proof"
+          mkdir -p "$proof"
+          cp .github/hermes-rubric-verification/* "$proof/"
+          "$proof/verify-cli.sh" /opt/local
+
+      - name: Remove the candidate and verify PATH resolution is gone
+        if: always()
+        run: |
+          if test ! -x /opt/local/bin/port; then
+            exit 0
+          fi
+          export PATH="/opt/local/bin:/usr/bin:/bin"
+          if port -q installed hermes-rubric | grep -q 'hermes-rubric @'; then
+            sudo port uninstall hermes-rubric
+          fi
+          port installed hermes-rubric
+          if command -v hermes-rubric; then
+            exit 1
+          fi
+          test ! -e /opt/local/bin/hermes-rubric
+          test ! -L /opt/local/bin/hermes-rubric
+          printf 'Hermes Rubric registry and PATH removal verified\n'
