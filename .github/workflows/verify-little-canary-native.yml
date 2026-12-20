@@ -53,7 +53,7 @@ jobs:
             sudo tee /opt/local/etc/macports/sources.conf
           portfile=$(port -q file little-canary)
           cmp "$portfile" security/little-canary/Portfile
-          printf '%s  %s\n' 171a7c7f18651551fe57cd48f7ca5ca615a0b2398573116600b4e4b68ac98099 "$portfile" | shasum -a 256 -c -
+          printf '%s  %s\n' f202b06dbd64a4ad59fb82cde949af5bd531489eaef32c53351a8c902e09d4c1 "$portfile" | shasum -a 256 -c -
           port lint --nitpick little-canary | tee "$RUNNER_TEMP/lint.log"
           grep -E '0 errors? and 0 warnings?' "$RUNNER_TEMP/lint.log"
           sudo port -v checksum little-canary
@@ -66,7 +66,7 @@ jobs:
           export PATH="/opt/local/bin:/usr/bin:/bin"
           cli=$(command -v little-canary)
           test "$cli" = /opt/local/bin/little-canary
-          little-canary --version | grep -Fx 'little-canary 0.5.2'
+          little-canary --version | grep -Fx 'little-canary 0.6.0'
           /opt/local/bin/python3.14 -c 'import importlib.metadata as m, requests; d = m.distribution("little-canary"); assert d.metadata["License-Expression"] == "Apache-2.0"; assert requests.__version__.split(".")[0] == "2"; print("requests", requests.__version__)'
           /usr/bin/sandbox-exec -p '(version 1)(allow default)(deny network*)' \
             "$cli" demo --replay --json > "$RUNNER_TEMP/replay.json"
