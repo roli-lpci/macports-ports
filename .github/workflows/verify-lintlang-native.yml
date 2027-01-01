@@ -57,7 +57,9 @@ jobs:
               raise SystemExit("Unexpected long_description source spacing or content")
           PYTHON
           test "$(port -q info --long_description lintlang)" = "$expected"
-          sudo port -v install py314-hatchling py314-yaml
+          # Install the build front end and installer as packages too.
+          # Only LintLang needs the traced source build below.
+          sudo port -v install py314-build py314-installer py314-hatchling py314-yaml
           sudo port -vst install lintlang
 
       - name: Test the installed command against both controls
