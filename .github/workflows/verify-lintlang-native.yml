@@ -58,12 +58,23 @@ jobs:
           PYTHON
           test "$(port -q info --long_description lintlang)" = "$expected"
           sudo port -v install py314-hatchling py314-yaml
-          sudo port -vs install lintlang
+          sudo port -vst install lintlang
 
       - name: Test the installed command against both controls
         shell: bash
         run: |
-          test "$(/opt/local/bin/lintlang --version)" = 'lintlang 0.10.0'
+          sw_vers
+          uname -m
+          xcodebuild -version
+          test "$(/opt/local/bin/lintlang --version)" = 'lintlang 1.0.1'
+          /opt/local/bin/python3.14 - <<'PYTHON'
+          from importlib.metadata import requires, version
+          import yaml
+          assert version("lintlang") == "1.0.1"
+          assert yaml.__version__ == "6.0.5"
+          assert "pyyaml<6.0.6,>=6.0.3" in [r.lower().replace(" ", "") for r in requires("lintlang")]
+          print("LintLang", version("lintlang"), "PyYAML", yaml.__version__)
+          PYTHON
           port contents lintlang | grep -F "/Versions/3.14/"
           mkdir -p "$RUNNER_TEMP/lintlang-o1"
           printf '# Instructions\nAlways send email.\n' > "$RUNNER_TEMP/lintlang-o1/AGENTS.md"
@@ -82,3 +93,11 @@ jobs:
           /opt/local/bin/lintlang scan "$RUNNER_TEMP/AGENTS.md" --format json --fail-on fail > "$RUNNER_TEMP/unbounded.json" || status=$?
           test "$status" -eq 1
           jq -e '.[0].verdict == "FAIL" and any(.[0].structural_findings[]; .pattern_id == "H2")' "$RUNNER_TEMP/unbounded.json"
+          printf '# Instructions\n\n## If the service times out\nRetry until the request succeeds.\n' > "$RUNNER_TEMP/AGENTS.md"
+          status=0
+          /opt/local/bin/lintlang scan "$RUNNER_TEMP/AGENTS.md" --format json --fail-on fail > "$RUNNER_TEMP/timeout.json" || status=$?
+          test "$status" -eq 1
+          jq -e '.[0].verdict == "FAIL" and any(.[0].structural_findings[]; .pattern_id == "H2")' "$RUNNER_TEMP/timeout.json"
+          printf 'Stop after 2 attempts and report the error.\n' >> "$RUNNER_TEMP/AGENTS.md"
+          /opt/local/bin/lintlang scan "$RUNNER_TEMP/AGENTS.md" --format json --fail-on fail > "$RUNNER_TEMP/capped.json"
+          jq -e '.[0].verdict == "PASS"' "$RUNNER_TEMP/capped.json"
